@@ -1,0 +1,84 @@
+#!/bin/bash
+
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+DAEMON=/usr/bin/jellyfin
+NAME=Jellyfin
+
+do_printf() {
+
+  if [ $2 == "success" ]; then
+    echo -e "$NAME $1 \033[32m$2\033[0m"
+  else
+    echo -e "$NAME $1 \033[31m$2\033[0m"
+  fi
+}
+
+do_status() {
+  PID=$(pgrep -f "jellyfin --nowebclient")
+}
+
+do_start() {
+  if [ ! $PID ]; then
+    nohup $DAEMON --nowebclient > /dev/null 2>&1 &
+  else
+    if [ "$VALUE" == "start" ]; then
+      echo "$NAME Running."
+    else
+      do_start "skill" "fail"
+      exit 1
+    fi
+  fi
+}
+
+do_stop() {
+  if [ ! $PID ]; then
+    pkill $PID
+  else
+    if [ "$VALUE" == "stop" ]; then echo "$NAME running."; fi
+  fi
+}
+
+do_chack() {
+
+  do_status
+
+  if [ $PID ]; then
+    if [ $1 == "stop" ]; then
+      do_printf $1 "fail"
+    elif [ $1 == "status" ]; then
+		  echo "$NAME Running."
+		else 
+      do_printf $1 "success"
+    fi
+  else
+    if [ $1 == "stop" ]; then
+      do_printf $1 "success"
+    elif [ $1 == "status" ]; then
+		  echo "$NAME Stop."
+    else
+      do_printf $1 "fail"
+    fi
+  fi
+
+}
+
+VALUE="$1"
+do_status
+case "$VALUE" in
+"status")
+  do_status
+  ;;
+"start")
+  do_start
+  ;;
+"stop")
+  do_stop
+  ;;
+"restart")
+  do_stop
+  do_status
+  do_start
+  ;;
+esac
+
+do_chack $VALUE
