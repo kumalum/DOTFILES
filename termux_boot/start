@@ -3,26 +3,33 @@ termux-wake-lock
 
 # 将执行路径导入到环境变量
 # mount_rclone.sh
-export PATH=PATH:/data/data/com.termux/files/home/.local/bin
+export PATH=/data/data/com.termux/files/usr/bin:/data/data/com.termux/files/usr/var/log:/data/data/com.termux/files/home/.local/bin
 
 # 设置 Chroot 的路径
 CHROOT_PATH="/data/local/debian"
+LOG_FILE="/data/data/com.termux/files/usr/var/log/termux_boot.log"
+
+if [ ! -d "$(dirname '$LOG_FILE')" ]; then
+	LOG_FILE="./termux_boot.log"
+fi
+
+exec >> "LOG_FILE" 2>&1
+
+do_printf() {
+	echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1"
+}
 
 # 启动 sshd 守护程序
+do_printf "信息: 启动sshd"
 sshd
 
-'''
-挂载 Chroot 并 启动其服务
-'''
-# mount chroot debian system
+do_printf "信息: mount chroot debian system"
 su -c "/data/local/mount_debian.sh mount"
 
-# start debian sshd
+do_printf "信息: start debian sshd"
 su -c  "chroot $CHROOT_PATH /bin/su - root -c '/etc/init.d/ssh start'"
-# start jellyfin
+do_printf "信息: start jellyfin"
 su -c  "chroot $CHROOT_PATH /bin/su - root -c '/etc/init.d/jellyfin start'"
 
-'''
-通过 Rclone 和 openlist 将网盘挂载至本地存储 
-'''
+do_printf "信息: 通过 Rclone 和 openlist 将网盘挂载至本地存储"
 mount_rclone.sh
