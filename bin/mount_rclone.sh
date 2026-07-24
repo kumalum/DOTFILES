@@ -3,7 +3,7 @@
 # -e 一旦脚本中的任何一行命令执行失败（返回非 0 状态码），Bash 就会立即终止运行并退出脚本，绝不往下继续执行
 
 # 显式定义 Termux 的环境路径（防止 su 丢失变量）
-TERMUX_BIN="/data/data/com.termux/files/usr/bin"
+TERMUX_BIN="/data/data/com.termux/files/usr/bin:/data/data/com.termux/files/home/.local/bin"
 TERMUX_LIB="/data/data/com.termux/files/usr/lib"
 
 # 挂载路径
@@ -31,11 +31,17 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 do_log() {
-	echo "[$(date \"+%Y-%m-%d %H:%M:%S\")] ⚠️$1"
+	echo "[$(date \"+%Y-%m-%d %H:%M:%S\")] $1"
 }
 
 # ========================================================
-# 2. 核心逻辑：挂载与掉线自动卸载
+# 2. 环境检测: 开机时存储器挂载, 以及网络是否联通
+# ========================================================
+do_log "信息: 检测到开机触发，开始预热环境..."
+source delay_start.sh "storage,net"
+
+# ========================================================
+# 3. 核心逻辑：挂载与掉线自动卸载
 # ========================================================
 if [ "$1" = "INTERNAL_DAEMON" ]; then
   # 将标准输出和标准错误全部重定向追加到日志文件中
@@ -67,8 +73,7 @@ if [ "$1" = "INTERNAL_DAEMON" ]; then
 	--allow-other \
 	--vfs-cache-mode full
 	
-	PID=$$
 	do_log "将脚本 mount_rclone.sh PID 写入到 $MOUNT_PID"
-	echo "$PID" > $MOUNT_PID
+	echo "$$" > $MOUNT_PID
 
 fi

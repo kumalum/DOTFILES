@@ -1,0 +1,28 @@
+#!/data/data/com.termux/files/usr/bin/sh
+termux-wake-lock
+
+# 将执行路径导入到环境变量
+# mount_rclone.sh
+export PATH=PATH:/data/data/com.termux/files/home/.local/bin
+
+# 设置 Chroot 的路径
+CHROOT_PATH="/data/local/debian"
+
+# 启动 sshd 守护程序
+sshd
+
+'''
+挂载 Chroot 并 启动其服务
+'''
+# mount chroot debian system
+su -c "/data/local/mount_debian.sh mount"
+
+# start debian sshd
+su -c  "chroot $CHROOT_PATH /bin/su - root -c '/etc/init.d/ssh start'"
+# start jellyfin
+su -c  "chroot $CHROOT_PATH /bin/su - root -c '/etc/init.d/jellyfin start'"
+
+'''
+通过 Rclone 和 openlist 将网盘挂载至本地存储 
+'''
+mount_rclone.sh
