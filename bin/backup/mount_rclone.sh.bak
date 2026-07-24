@@ -1,0 +1,63 @@
+#!/data/data/com.termux/files/usr/bin/bash -e
+
+# -e 一旦脚本中的任何一行命令执行失败（返回非 0 状态码），Bash 就会立即终止运行并退出脚本，绝不往下继续执行
+
+# 显式定义 Termux 的环境路径（防止 su 丢失变量）
+TERMUX_BIN="/data/data/com.termux/files/usr/bin"
+TERMUX_LIB="/data/data/com.termux/files/usr/lib"
+MOUNT_RCLONR_PID="/data/data/com.termux/files/usr/var/run/rclone.pid"
+
+#挂载路径, 不能为空
+MOUNT_PATH="/data/media/0/Cloud"
+
+if [ -z "$MOUNT_PATH" ]; then
+  exit 1
+fi
+
+# 检查当前是否为 Root，如果不是，安全提权并传递路径，绝不使用 nsenter
+if [ $(id -u) -ne 0 ]; then
+    echo "正在请求 Root 权限并注入 Termux 环境..."
+    # 仅使用 --mount-master 保证全局挂载，不穿透 1 号进程
+		
+		#利用 "$@" 捕获所有传入参数，并通过 printf %q 完美保留参数的空格和特殊字符
+    # 这样无论是单个参数 mount，还是多个参数，都能一字不差地带进 Root 空间
+		ARGS=$(printf " %q" "$@")
+    
+		# 提前锁定脚本的绝对路径，防止跨空间后找不到文件
+    REAL_SCRIPT=$(realpath "$0")
+    
+		# 使用写死的 Termux 核心路径，确保 Root 拥有完整的 Termux 工具链
+    exec su --mount-master -c "export PATH=$TERMUX_BIN:\$PATH && export LD_LIBRARY_PATH=$TERMUX_LIB && export HOME=$HOME && bash \"$REAL_SCRIPT\"$ARGS"
+    exit
+fi
+
+echo "权限验证成功，准备挂载网盘..."
+echo "写入脚本 pid 文件 $MOUNT_RCLONR_PID"
+echo $PPID > "$MOUNT_RCLONR_PID"
+
+# 判断文件是否已挂载
+if mountpoint -q "$MOUNT_PATH"; then echo "$MOUNT_PATH 已经挂载"; exit 1; fi
+
+# 3. 已经处于 Root 环境，在此处编写您的 rclone 挂载命令
+do_umount() {
+    fusermount -u "$MOUNT_PATH" 2>/dev/null || :
+		echo "0" > "MOUNT_RCLONE_PID"
+}
+
+# make sure it's unmounted after rclone is killed
+trap 'sleep 1; do_mount' EXIT
+
+do_mountpoint
+
+# mount remote in $MOUNTPATH
+# 禁止挂载 baidu/Nsfw(Crypt) 目录, 手机性能太差,会导致卡死
+rclone -v mount openlist:baidu "$MOUNT_PATH" \
+--exclude "/Nsfw/**" \
+--header "User-Agent:pan.baidu.com" \
+--header "Referer:https://pan.baidu.com/" \
+--gid 9997 \
+--dir-perms 0771 \
+--file-perms 0660 \
+--umask=0 \
+--allow-other \
+--vfs-cache-mode full &
